@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  color: var(--color-text-primary, #1a1a1a);
+  background: transparent;
+  padding: 20px;
+}
+
+/* 顶部筛选 */
+.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.filter-btn {
+  padding: 4px 14px; border-radius: 20px;
+  border: 1px solid var(--color-border-primary, #ccc);
+  background: transparent; cursor: pointer; font-size: 12px;
+  color: var(--color-text-secondary, #555); transition: all .15s;
+}
+.filter-btn.active { background: #534AB7; border-color: #534AB7; color: #fff; }
+.filter-btn:hover:not(.active) { border-color: #534AB7; color: #534AB7; }
+
+/* 分类卡片 */
+.category { margin-bottom: 24px; }
+.cat-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; border-radius: 8px 8px 0 0;
+  cursor: pointer; user-select: none;
+}
+.cat-header .cat-title { font-size: 14px; font-weight: 500; flex: 1; }
+.cat-header .cat-count {
+  font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  background: rgba(255,255,255,0.25);
+}
+.cat-header .toggle { font-size: 12px; opacity: .7; transition: transform .2s; }
+.cat-header.collapsed .toggle { transform: rotate(-90deg); }
+
+.cat-body {
+  border: 1px solid var(--color-border-tertiary, #e0e0e0);
+  border-top: none; border-radius: 0 0 8px 8px; overflow: hidden;
+}
+.item-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 80px 90px 100px 130px;
+  gap: 0;
+  border-bottom: 1px solid var(--color-border-tertiary, #efefef);
+  align-items: start;
+  transition: background .1s;
+}
+.item-row:last-child { border-bottom: none; }
+.item-row:hover { background: var(--color-background-secondary, #f9f9f9); }
+.item-row.header-row {
+  background: var(--color-background-secondary, #f5f5f5);
+  font-size: 11px; font-weight: 500;
+  color: var(--color-text-secondary, #888);
+}
+.cell {
+  padding: 9px 12px; font-size: 12px; line-height: 1.6;
+  border-right: 1px solid var(--color-border-tertiary, #efefef);
+}
+.cell:last-child { border-right: none; }
+.cell.num { text-align: center; color: var(--color-text-tertiary, #aaa); font-size: 11px; padding: 9px 4px; }
+.cell.name { font-size: 12px; }
+.cell.name .sub { font-size: 11px; color: var(--color-text-tertiary, #999); margin-top: 2px; }
+
+/* 标签 */
+.tag {
+  display: inline-block; padding: 1px 7px; border-radius: 10px;
+  font-size: 11px; white-space: nowrap;
+}
+.tag-must   { background: #FCEBEB; color: #A32D2D; }
+.tag-high   { background: #FAEEDA; color: #854F0B; }
+.tag-normal { background: #EAF3DE; color: #3B6D11; }
+.tag-ref    { background: #E6F1FB; color: #185FA5; }
+
+.format-tag {
+  display: inline-block; padding: 1px 6px; border-radius: 4px;
+  font-size: 10px; margin: 1px 2px 1px 0;
+  background: var(--color-background-secondary, #f0f0f0);
+  color: var(--color-text-secondary, #666);
+  border: 1px solid var(--color-border-tertiary, #e0e0e0);
+}
+
+.owner-tag {
+  display: inline-block; padding: 1px 6px; border-radius: 10px;
+  font-size: 11px;
+  background: #EEEDFE; color: #3C3489;
+}
+
+/* 颜色主题 */
+.c1 .cat-header { background: #534AB7; color: #fff; }
+.c2 .cat-header { background: #0F6E56; color: #fff; }
+.c3 .cat-header { background: #185FA5; color: #fff; }
+.c4 .cat-header { background: #854F0B; color: #fff; }
+.c5 .cat-header { background: #993556; color: #fff; }
+.c6 .cat-header { background: #5F5E5A; color: #fff; }
+.c7 .cat-header { background: #993C1D; color: #fff; }
+
+.hidden { display: none; }
+
+/* 统计栏 */
+.stats {
+  display: flex; gap: 16px; margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.stat-item {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--color-text-secondary, #666);
+}
+.stat-dot { width: 8px; height: 8px; border-radius: 50%; }
+</style>
+</head>
+<body>
+
+<div class="stats">
+  <div class="stat-item"><span class="stat-dot" style="background:#A32D2D"></span>必备 = 销售必须掌握，缺失影响转化</div>
+  <div class="stat-item"><span class="stat-dot" style="background:#854F0B"></span>重要 = 关键节点使用，提升专业度</div>
+  <div class="stat-item"><span class="stat-dot" style="background:#3B6D11"></span>常规 = 按需提供，辅助说明</div>
+  <div class="stat-item"><span class="stat-dot" style="background:#185FA5"></span>参考 = 内部使用，不对外</div>
+</div>
+
+<div class="filter-bar">
+  <button class="filter-btn active" onclick="filterAll(this)">全部资料</button>
+  <button class="filter-btn" onclick="filterPriority('必备', this)">仅看必备</button>
+  <button class="filter-btn" onclick="filterPriority('重要', this)">仅看重要</button>
+  <button class="filter-btn" onclick="filterOwner('标准化中心', this)">标准化中心制作</button>
+  <button class="filter-btn" onclick="filterOwner('销售', this)">销售自备</button>
+</div>
+
+<div id="cat-list">
+
+<!-- ① 公司介绍与资质 -->
+<div class="category c1" data-cat="公司介绍">
+  <div class="cat-header" onclick="toggleCat(this)">
+    <span class="cat-title">① 公司介绍与资质证明</span>
+    <span class="cat-count">6 项</span>
+    <span class="toggle">▾</span>
+  </div>
+  <div class="cat-body">
+    <div class="item-row header-row">
+      <div class="cell num">#</div>
+      <div class="cell">资料名称 / 用途说明</div>
+      <div class="cell">优先级</div>
+      <div class="cell">格式</div>
+      <div class="cell">使用场景</div>
+      <div class="cell">制作/维护方</div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">1</div>
+      <div class="cell name">公司介绍 PPT（客户版）<div class="sub">含业务范围、服务国家/地区、核心优势、客户案例（脱敏）</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">PPTX</span><span class="format-tag">PDF</span></div>
+      <div class="cell">初次拜访<br>邮件跟进</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">2</div>
+      <div class="cell name">公司一页纸介绍（One-pager）<div class="sub">适合微信/邮件快速传递，500字以内，重点突出</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">图片</span></div>
+      <div class="cell">微信沟通<br>会后跟进</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">3</div>
+      <div class="cell name">服务国家/地区覆盖地图<div class="sub">可视化展示覆盖范围，跨国背调客户最关注</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">图片</span><span class="format-tag">PPT页</span></div>
+      <div class="cell">方案呈现<br>客户咨询</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">4</div>
+      <div class="cell name">资质与认证证书汇编<div class="sub">营业执照、ISO认证、行业协会会员资质、数据安全认证（如ISO 27001）等</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">招标投标<br>合规审查</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">5</div>
+      <div class="cell name">数据安全与隐私保护说明<div class="sub">数据存储、传输加密、访问权限、留存期限、合规框架（GDPR/PIPL等）</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">Word</span></div>
+      <div class="cell">客户合规审查<br>IT/法务评审</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="常规" data-owner="标准化中心">
+      <div class="cell num">6</div>
+      <div class="cell name">媒体报道与奖项荣誉汇编<div class="sub">增强品牌可信度，适合大客户决策链较长时使用</div></div>
+      <div class="cell"><span class="tag tag-normal">常规</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">大客户公关<br>招标背书</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ② 产品与服务说明 -->
+<div class="category c2" data-cat="产品服务">
+  <div class="cat-header" onclick="toggleCat(this)">
+    <span class="cat-title">② 产品与服务说明</span>
+    <span class="cat-count">7 项</span>
+    <span class="toggle">▾</span>
+  </div>
+  <div class="cat-body">
+    <div class="item-row header-row">
+      <div class="cell num">#</div>
+      <div class="cell">资料名称 / 用途说明</div>
+      <div class="cell">优先级</div>
+      <div class="cell">格式</div>
+      <div class="cell">使用场景</div>
+      <div class="cell">制作/维护方</div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">7</div>
+      <div class="cell name">背调产品服务目录（全景图）<div class="sub">所有核查项目分类说明：履历、学历、犯罪、信用、证书、媒体、社交等</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">PPT</span></div>
+      <div class="cell">需求摸底<br>方案设计</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">8</div>
+      <div class="cell name">标准套餐说明（Basic / Standard / Premium）<div class="sub">各套餐包含项目、适用岗位层级、周期、价格区间</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">Excel</span></div>
+      <div class="cell">报价阶段<br>客户比价</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">9</div>
+      <div class="cell name">国家/地区核查能力说明（逐国版）<div class="sub">每个覆盖国家可查项目、不可查项目、周期、合规限制说明</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">Excel</span></div>
+      <div class="cell">跨国业务客户<br>方案定制</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">10</div>
+      <div class="cell name">样本报告（脱敏版）<div class="sub">展示真实报告格式、字段、结论呈现方式，分岗位级别提供不同样本</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">方案演示<br>客户评审</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">11</div>
+      <div class="cell name">系统平台演示材料<div class="sub">操作界面截图/演示视频，含候选人授权流程、进度跟踪、报告下载</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">MP4</span></div>
+      <div class="cell">IT/采购评审<br>系统对接</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">12</div>
+      <div class="cell name">交付周期标准说明<div class="sub">各国/各核查项目的标准周期、加急选项、影响周期的常见因素</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">客户预期管理<br>SLA谈判</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="常规" data-owner="标准化中心">
+      <div class="cell num">13</div>
+      <div class="cell name">API/系统集成说明文档<div class="sub">适用于有ATS/HRMS集成需求的客户，含集成方式、技术要求、对接周期</div></div>
+      <div class="cell"><span class="tag tag-normal">常规</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">Word</span></div>
+      <div class="cell">技术评审<br>IT采购</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ③ 合规与法律资料 -->
+<div class="category c3" data-cat="合规法律">
+  <div class="cat-header" onclick="toggleCat(this)">
+    <span class="cat-title">③ 合规与法律资料</span>
+    <span class="cat-count">6 项</span>
+    <span class="toggle">▾</span>
+  </div>
+  <div class="cat-body">
+    <div class="item-row header-row">
+      <div class="cell num">#</div>
+      <div class="cell">资料名称 / 用途说明</div>
+      <div class="cell">优先级</div>
+      <div class="cell">格式</div>
+      <div class="cell">使用场景</div>
+      <div class="cell">制作/维护方</div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">14</div>
+      <div class="cell name">各国背调合规要点速查表<div class="sub">核查限制、禁止项目、候选人知情权、外籍人员特殊要求（本对话已整理）</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">Excel</span></div>
+      <div class="cell">客户咨询<br>方案设计</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">15</div>
+      <div class="cell name">候选人授权书模板（多语言版）<div class="sub">覆盖主要业务国家，符合当地法律要求，含中/英/日/韩/德/法等版本</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">Word</span><span class="format-tag">PDF</span></div>
+      <div class="cell">客户导入期<br>流程设计</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">16</div>
+      <div class="cell name">标准服务协议模板（MSA）<div class="sub">含数据处理协议（DPA）、保密条款、SLA、责任限制条款</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">Word</span></div>
+      <div class="cell">合同谈判<br>法务审查</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">17</div>
+      <div class="cell name">GDPR/PIPL合规说明文件<div class="sub">适用于欧盟客户和中国业务，说明数据处理合法性基础、跨境传输机制</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">欧盟/中国客户<br>法务/合规部门</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">18</div>
+      <div class="cell name">常见合规问题FAQ（客户版）<div class="sub">客户最常问的15-20个合规问题及标准回答，含敏感信息处理、候选人权利等</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">Word</span></div>
+      <div class="cell">客户答疑<br>销售话术支撑</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="参考" data-owner="标准化中心">
+      <div class="cell num">19</div>
+      <div class="cell name">各国监管动态跟踪简报（季度更新）<div class="sub">新法实施、监管处罚案例、合规趋势，供销售了解背景，不对外发放</div></div>
+      <div class="cell"><span class="tag tag-ref">参考</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">内部培训<br>销售知识储备</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ④ 行业解决方案 -->
+<div class="category c4" data-cat="行业方案">
+  <div class="cat-header" onclick="toggleCat(this)">
+    <span class="cat-title">④ 行业解决方案资料</span>
+    <span class="cat-count">5 项</span>
+    <span class="toggle">▾</span>
+  </div>
+  <div class="cat-body">
+    <div class="item-row header-row">
+      <div class="cell num">#</div>
+      <div class="cell">资料名称 / 用途说明</div>
+      <div class="cell">优先级</div>
+      <div class="cell">格式</div>
+      <div class="cell">使用场景</div>
+      <div class="cell">制作/维护方</div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">20</div>
+      <div class="cell name">金融行业背调解决方案<div class="sub">监管合规要求（BaFin/FSC/SAMA等）、高管资质核查、反洗钱相关背调</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">PPT</span></div>
+      <div class="cell">金融客户拜访</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">21</div>
+      <div class="cell name">科技/互联网行业解决方案<div class="sub">高频招聘、批量背调、ATS集成、远程雇员跨国背调</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">PPT</span></div>
+      <div class="cell">科技客户拜访</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">22</div>
+      <div class="cell name">制造/供应链行业解决方案<div class="sub">蓝领/白领分层背调、外籍劳工合规、多地工厂统一标准</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">PPT</span></div>
+      <div class="cell">制造业客户拜访</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="常规" data-owner="标准化中心">
+      <div class="cell num">23</div>
+      <div class="cell name">零售/消费品行业解决方案<div class="sub">大规模季节性招聘、兼职/临时工背调、门店一线员工核查</div></div>
+      <div class="cell"><span class="tag tag-normal">常规</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">按需使用</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="常规" data-owner="标准化中心">
+      <div class="cell num">24</div>
+      <div class="cell name">医疗/生命科学行业解决方案<div class="sub">执照/资质核查、医疗监管合规（FDA/CE等背景）、高管背调</div></div>
+      <div class="cell"><span class="tag tag-normal">常规</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">按需使用</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ⑤ 客户开发与销售工具 -->
+<div class="category c5" data-cat="销售工具">
+  <div class="cat-header" onclick="toggleCat(this)">
+    <span class="cat-title">⑤ 客户开发与销售工具</span>
+    <span class="cat-count">7 项</span>
+    <span class="toggle">▾</span>
+  </div>
+  <div class="cat-body">
+    <div class="item-row header-row">
+      <div class="cell num">#</div>
+      <div class="cell">资料名称 / 用途说明</div>
+      <div class="cell">优先级</div>
+      <div class="cell">格式</div>
+      <div class="cell">使用场景</div>
+      <div class="cell">制作/维护方</div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">25</div>
+      <div class="cell name">客户需求摸底问卷（Discovery模板）<div class="sub">覆盖客户规模、招聘量、覆盖国家、现有流程、痛点、预算等关键维度</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">Word</span><span class="format-tag">在线表单</span></div>
+      <div class="cell">首次拜访前<br>需求确认</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="销售">
+      <div class="cell num">26</div>
+      <div class="cell name">定制化方案PPT模板<div class="sub">含客户名称、定制核查套餐、价格、时间线、服务团队，标准化中心提供母版</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">PPTX</span></div>
+      <div class="cell">正式提案</div>
+      <div class="cell"><span class="owner-tag">销售</span>（基于模板）</div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">27</div>
+      <div class="cell name">报价单模板<div class="sub">含单价、数量、折扣机制、有效期，支持多套餐对比</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">Excel</span><span class="format-tag">PDF</span></div>
+      <div class="cell">报价阶段</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">28</div>
+      <div class="cell name">竞品对比分析（内部版）<div class="sub">与主要竞争对手的服务范围、价格、周期、合规能力对比，供销售内部参考</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">内部使用<br>客户比价应对</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">29</div>
+      <div class="cell name">客户案例库（脱敏）<div class="sub">按行业、规模、国家分类，含背景、需求、解决方案、结果，3-5页/案例</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">信任建立<br>同类客户参考</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">30</div>
+      <div class="cell name">销售话术手册（异议处理版）<div class="sub">针对价格贵、周期长、合规担忧、竞品对比等常见异议的标准应对话术</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span><span class="format-tag">Word</span></div>
+      <div class="cell">内部培训<br>日常销售</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="常规" data-owner="销售">
+      <div class="cell num">31</div>
+      <div class="cell name">会议纪要/跟进邮件模板<div class="sub">标准格式含：会议结论、待确认事项、下一步行动、时间节点</div></div>
+      <div class="cell"><span class="tag tag-normal">常规</span></div>
+      <div class="cell"><span class="format-tag">Word</span></div>
+      <div class="cell">拜访后跟进</div>
+      <div class="cell"><span class="owner-tag">销售</span>（基于模板）</div>
+    </div>
+  </div>
+</div>
+
+<!-- ⑥ 客户导入与实施 -->
+<div class="category c6" data-cat="客户导入">
+  <div class="cat-header" onclick="toggleCat(this)">
+    <span class="cat-title">⑥ 客户导入与签约支持</span>
+    <span class="cat-count">5 项</span>
+    <span class="toggle">▾</span>
+  </div>
+  <div class="cat-body">
+    <div class="item-row header-row">
+      <div class="cell num">#</div>
+      <div class="cell">资料名称 / 用途说明</div>
+      <div class="cell">优先级</div>
+      <div class="cell">格式</div>
+      <div class="cell">使用场景</div>
+      <div class="cell">制作/维护方</div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">32</div>
+      <div class="cell name">客户导入流程说明（Onboarding Guide）<div class="sub">签约后的操作步骤、账号开通、授权书配置、首单流程，含时间线</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">签约后交接</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">33</div>
+      <div class="cell name">候选人须知模板（多语言）<div class="sub">告知候选人背调目的、核查范围、数据使用方式、异议渠道，符合各国法律要求</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">Word</span><span class="format-tag">PDF</span></div>
+      <div class="cell">客户流程配置</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">34</div>
+      <div class="cell name">客户HR操作手册<div class="sub">系统操作步骤、如何发起背调、查看进度、下载报告、异常处理</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">客户培训<br>日常操作</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">35</div>
+      <div class="cell name">招标/RFP标准应答模板<div class="sub">针对大客户招标的标准回答框架，含公司介绍、技术方案、合规、商务条款各节</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">Word</span></div>
+      <div class="cell">大客户招标</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="常规" data-owner="标准化中心">
+      <div class="cell num">36</div>
+      <div class="cell name">服务满意度调研模板<div class="sub">导入3个月后的标准回访问卷，用于收集反馈、发现增购机会</div></div>
+      <div class="cell"><span class="tag tag-normal">常规</span></div>
+      <div class="cell"><span class="format-tag">在线表单</span></div>
+      <div class="cell">客户成功</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ⑦ 内部支撑资料 -->
+<div class="category c7" data-cat="内部支撑">
+  <div class="cat-header" onclick="toggleCat(this)">
+    <span class="cat-title">⑦ 内部支撑资料（不对外）</span>
+    <span class="cat-count">4 项</span>
+    <span class="toggle">▾</span>
+  </div>
+  <div class="cat-body">
+    <div class="item-row header-row">
+      <div class="cell num">#</div>
+      <div class="cell">资料名称 / 用途说明</div>
+      <div class="cell">优先级</div>
+      <div class="cell">格式</div>
+      <div class="cell">使用场景</div>
+      <div class="cell">制作/维护方</div>
+    </div>
+    <div class="item-row" data-priority="必备" data-owner="标准化中心">
+      <div class="cell num">37</div>
+      <div class="cell name">销售资料使用指南<div class="sub">每份资料适用场景、客户类型、发送时机、注意事项，帮助新销售快速上手</div></div>
+      <div class="cell"><span class="tag tag-must">必备</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">新销售培训<br>日常参考</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">38</div>
+      <div class="cell name">资料版本管理台账<div class="sub">所有对外资料的版本号、生效日期、下次更新日期、负责人，避免发出过期资料</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">Excel</span></div>
+      <div class="cell">标准化中心<br>内部管理</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="重要" data-owner="标准化中心">
+      <div class="cell num">39</div>
+      <div class="cell name">定价策略与折扣授权说明（内部）<div class="sub">标准价、底价、折扣审批流程、不同规模客户的定价策略</div></div>
+      <div class="cell"><span class="tag tag-high">重要</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">报价决策<br>销售培训</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+    <div class="item-row" data-priority="参考" data-owner="标准化中心">
+      <div class="cell num">40</div>
+      <div class="cell name">目标客户画像与分级标准<div class="sub">A/B/C类客户定义、各类客户的投入资源标准、判断依据</div></div>
+      <div class="cell"><span class="tag tag-ref">参考</span></div>
+      <div class="cell"><span class="format-tag">PDF</span></div>
+      <div class="cell">销售策略<br>资源分配</div>
+      <div class="cell"><span class="owner-tag">标准化中心</span></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end cat-list -->
+
+<script>
+function toggleCat(header) {
+  header.classList.toggle('collapsed');
+  const body = header.nextElementSibling;
+  body.style.display = header.classList.contains('collapsed') ? 'none' : '';
+}
+
+function filterAll(btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.item-row:not(.header-row)').forEach(r => r.classList.remove('hidden'));
+}
+
+function filterPriority(p, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.item-row:not(.header-row)').forEach(r => {
+    r.classList.toggle('hidden', r.dataset.priority !== p);
+  });
+}
+
+function filterOwner(o, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.item-row:not(.header-row)').forEach(r => {
+    r.classList.toggle('hidden', !r.dataset.owner.includes(o));
+  });
+}
+</script>
+</body>
+</html>
